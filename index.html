@@ -83,7 +83,7 @@
         catch (e) { failed('이 브라우저에서는 게임을 그릴 수 없어요.'); return; }
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
         var loader = document.createElement('script');
-        loader.src = 'Build/Web.loader.js';
+        loader.src = 'Build/Web.loader.js?v=20261224140245';
         loader.onerror = function () { failed('게임을 불러오지 못했어요.'); };
         loader.onload = boot;
         document.body.appendChild(loader);
@@ -95,8 +95,8 @@
         createUnityInstance(document.querySelector('#unity-canvas'), {
           autoSyncPersistentDataPath: true, // 게임이 저장하면 브라우저에도 바로 남긴다 (없으면 새로고침 때 사라짐)
           dataUrl: "Build/Web.data.unityweb",
-          frameworkUrl: "Build/Web.framework.js.unityweb",
-          codeUrl: "Build/Web.wasm.unityweb",
+          frameworkUrl: "Build/Web.framework.js.unityweb?v=20261224140245",
+          codeUrl: "Build/Web.wasm.unityweb?v=20261224140245",
           streamingAssetsUrl: "StreamingAssets",
           companyName: "DefaultCompany",
           productName: "바다장터",
