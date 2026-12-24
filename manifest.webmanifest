@@ -1,0 +1,14 @@
+{
+  "name": "바다장터",
+  "short_name": "바다장터",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#F3EADB",
+  "theme_color": "#F3EADB",
+  "icons": [
+    { "src": "icon180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
