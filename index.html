@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="바다장터">
+    <title>바다장터</title>
+    <meta name="description" content="작은 바닷마을에서 낚시하고, 양식장도 가꾸고, 천천히 쉬어 가는 게임">
+    <meta property="og:title" content="바다장터">
+    <meta property="og:description" content="작은 바닷마을에서 낚시하고, 천천히 쉬어 가는 게임. 설치 없이 바로 해요.">
+    <meta property="og:image" content="https://frankhyun123.github.io/badajangteo/banner.jpg">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#F3EADB">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon180.png">
+    <link rel="apple-touch-icon" href="icon180.png">
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #F3EADB;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+      #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #78B8C3; }
+      /* 처음 화면: 소유자 그림(banner.jpg)을 화면에 꽉 채우고, 하늘에 로고, 아래 나무 바닥에 불러오는 막대 */
+      #loading { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#F29AB4, #FBB27C 50%, #A9643C 80%, #7D4527);
+        color: #244A5B; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; z-index: 2; transition: opacity .6s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading .banner { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
+      #loading .floor { position: absolute; left: 0; right: 0; bottom: 0; height: max(24vh, 130px); background: linear-gradient(transparent, rgba(60,30,12,.62)); }
+      #loading .logo { position: absolute; left: 50%; top: 3vh; width: min(76vw, 68vh, 700px); height: auto; transform: translateX(-50%); }
+      #panel { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 0 20px calc(2.4vh + env(safe-area-inset-bottom));
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; word-break: keep-all; }
+      #panel p { font-size: 16px; margin: 0 0 7px; color: #FFF6E6; text-shadow: 0 1px 3px rgba(50,25,10,.6); }
+      #bar { width: min(70vw, 460px); height: 16px; border-radius: 9px; background: rgba(60,36,20,.55); overflow: hidden; }
+      #fill { width: 0%; height: 100%; border-radius: 9px; background: #E8BC5E; transition: width .2s; }
+      #panel p.small { font-size: 13px; margin: 6px 0 0; min-height: 20px; line-height: 1.5; color: #F3E2CB; }
+      #loading button { font: inherit; font-size: 17px; min-height: 46px; min-width: 200px; margin: 0; padding: 0 20px; border: 0; border-radius: 12px;
+        background: #E8BC5E; color: #244A5B; touch-action: manipulation; }
+      #loading button.plain { background: #F3EADB; }
+      #choices { display: none; flex-wrap: wrap; justify-content: center; gap: 10px; }
+      #rotate { position: fixed; inset: 0; display: none; flex-direction: column; word-break: keep-all; padding: 0 24px; align-items: center; justify-content: center; text-align: center;
+        background: #244A5B; color: #F3EADB; font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; font-size: 20px; z-index: 3; line-height: 1.6; }
+      @media (orientation: portrait) and (max-width: 900px) { #rotate.mobile { display: flex; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading"><img class="banner" src="banner.jpg" alt=""><div class="floor"></div><img class="logo" src="logo.png" alt="바다장터"><div id="panel"><p id="say">바다로 나갈 준비 중이에요…</p><div id="bar"><div id="fill"></div></div><div id="choices"></div><p class="small" id="tip"></p></div></div>
+    <div id="rotate">휴대폰을 가로로 돌려 주세요<span style="font-size:15px;opacity:.8">바다장터는 가로 화면 게임이에요</span></div>
+    <script>
+      var ua = navigator.userAgent;
+      var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var android = /Android/i.test(ua), mobile = ios || android;
+      var alone = navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+      var kakao = /KAKAOTALK/i.test(ua), inApp = kakao || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua);
+      var say = document.getElementById('say'), tip = document.getElementById('tip'), choices = document.getElementById('choices'), bar = document.getElementById('bar');
+      var game = null;
+
+      function ask(text, list) {
+        say.textContent = text; bar.style.display = 'none'; choices.innerHTML = ''; choices.style.display = 'flex';
+        list.forEach(function (c, i) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.textContent = c[0]; b.onclick = c[1]; if (i) b.className = 'plain';
+          choices.appendChild(b);
+        });
+      }
+      function failed(text) { tips(false); ask(text, [['다시 해 보기', function () { location.reload(); }]]); tip.textContent = '계속 안 되면 인터넷 연결을 확인하거나 다른 브라우저로 열어 주세요.'; }
+
+      // 카카오톡 같은 앱 안의 창은 저장이 사라질 수 있어 바깥 브라우저를 권한다
+      function outside() {
+        if (kakao) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); return; }
+        if (android) { location.href = 'intent://' + location.href.replace(/^https?:\/\//, '') + '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end'; return; }
+        var done = function () { tip.textContent = '주소를 복사했어요. 사파리를 열어 붙여 넣어 주세요.'; };
+        var no = function () { tip.textContent = '오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'; };
+        if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, no); else no();
+      }
+
+      // 기다리는 동안 놀 거리를 하나씩 알려 준다
+      var hints = ['물고기 그림자가 보이면 그 앞으로 던져 보세요.', '물때마다 찾아오는 물고기가 달라요.', '잡은 물고기는 위판장, 횟집, 물류창고에 낼 수 있어요.',
+        '마을 레벨이 오르면 가게를 지을 수 있어요.', '물결역에서 기차를 타면 눈꽃 산골마을에 갈 수 있어요.', '모래밭에서 공차기와 테니스를 할 수 있어요.', '밤에는 바다가 파랗게 빛나요.'];
+      var hintTimer = 0, hintAt = Math.floor(Math.random() * hints.length);
+      function tips(on) {
+        clearInterval(hintTimer);
+        if (on) hintTimer = setInterval(function () { tip.textContent = hints[hintAt++ % hints.length]; }, 4500);
+      }
+
+      function start() {
+        if (mobile) document.getElementById('rotate').classList.add('mobile'); // 고르는 동안(카톡 안)에는 가리지 않는다
+        choices.style.display = 'none'; bar.style.display = ''; say.textContent = '바다로 나갈 준비 중이에요…';
+        tip.textContent = ios && !alone && !inApp
+          ? "공유 단추 → '홈 화면에 추가'로 만든 그림을 눌러 시작하면 화면이 더 크고 저장도 오래 남아요. (저장은 여기와 따로예요)"
+          : '처음 한 번만 조금 걸려요. 다음부터는 금방 열려요.';
+        try { if (!document.createElement('canvas').getContext('webgl2')) throw 0; }
+        catch (e) { failed('이 브라우저에서는 게임을 그릴 수 없어요.'); return; }
+        tips(true);
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+        var loader = document.createElement('script');
+        // 주소에 만든 때를 붙인다: 업데이트 직후 브라우저가 기억한 옛 파일과 새 파일이 섞이면 게임이 안 열린다 (WebBuild가 채움)
+        loader.src = 'Build/Web.loader.js?v=20261230073154';
+        loader.onerror = function () { failed('게임을 불러오지 못했어요.'); };
+        loader.onload = boot;
+        document.body.appendChild(loader);
+      }
+
+      function boot() {
+        // 화면 선명도: 휴대폰·패드도 2배까지 (예전 1.5배는 흐릿하다는 의견), 컴퓨터는 1.5배까지 (2배는 그릴 점이 거의 두 배라 버벅임)
+        var dpr = Math.min(window.devicePixelRatio || 1, mobile ? 2 : 1.5);
+        createUnityInstance(document.querySelector('#unity-canvas'), {
+          autoSyncPersistentDataPath: true, // 게임이 저장하면 브라우저에도 바로 남긴다 (없으면 새로고침 때 사라짐)
+          dataUrl: "Build/Web.data.unityweb",
+          frameworkUrl: "Build/Web.framework.js.unityweb?v=20261230073154",
+          codeUrl: "Build/Web.wasm.unityweb?v=20261230073154",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "DefaultCompany",
+          productName: "바다장터",
+          productVersion: "1.0",
+          devicePixelRatio: dpr,
+        }, function (progress) {
+          var n = Math.round(progress * 100);
+          document.getElementById('fill').style.width = n + '%';
+          say.textContent = '바다로 나갈 준비 중이에요… ' + n + '%';
+        }).then(function (instance) {
+          game = instance;
+          tips(false);
+          var cover = document.getElementById('loading');
+          cover.classList.add('done'); // 게임 화면으로 스르르 넘어간다
+          setTimeout(function () { cover.style.display = 'none'; }, 700);
+        }).catch(function () { failed('게임을 불러오지 못했어요.'); });
+      }
+
+      // 다른 앱으로 가거나 창을 닫기 직전에 바로 저장
+      function keep() { if (game) try { game.SendMessage('SaveTransfer', 'Hidden'); } catch (e) {} }
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keep(); });
+      window.addEventListener('pagehide', keep);
+
+      // 안드로이드: 게임 화면을 처음 누를 때 한 번만 꽉 찬 가로 화면으로
+      if (android && !alone && !inApp) document.getElementById('unity-canvas').addEventListener('pointerup', function () {
+        var d = document.documentElement;
+        if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(function () {
+          if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+        }).catch(function () {});
+      }, { once: true });
+
+      if (inApp) {
+        ask(ios ? '사파리에서 열면 저장이 안전하고 화면도 커요.' : '크롬에서 열면 저장이 안전하고 화면도 커요.', [[ios ? '사파리로 열기' : '크롬으로 열기', outside], ['그냥 여기서 하기', start]]);
+        tip.textContent = '여기서 하면 게임 저장이 사라질 수 있어요.';
+      } else start();
+    </script>
+  </body>
+</html>
